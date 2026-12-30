@@ -67,6 +67,16 @@ def accept(web_form, data, docname=None, for_payment=False):
 
 	web_form = frappe.get_doc("Web Form", web_form)
 
+	# This replaces Frappe's accept, so it has to keep these checks itself.
+	if not web_form.published:
+		frappe.throw(frappe._("This form is not accepting submissions"), frappe.PermissionError)
+
+	if web_form.login_required and frappe.session.user == "Guest":
+		frappe.throw(frappe._("You must login to use this form"), frappe.PermissionError)
+
+	# never take the DocType from the request
+	data.doctype = web_form.doc_type
+
 	if docname and not web_form.allow_edit:
 		frappe.throw(frappe._("You are not allowed to update this Web Form Document"))
 
