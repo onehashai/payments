@@ -27,12 +27,10 @@ expected_keys = (
 
 def get_context(context):
 	context.no_cache = 1
-
 	# all these keys exist in form_dict
 	if not (set(expected_keys) - set(list(frappe.form_dict))):
 		for key in expected_keys:
 			context[key] = frappe.form_dict[key]
-
 		gateway_controller = get_gateway_controller(
 			context.reference_doctype, context.reference_docname, context.payment_gateway
 		)
@@ -48,11 +46,10 @@ def get_context(context):
 			recurrence = frappe.db.get_value("Payment Plan", payment_plan, "recurrence")
 
 			context["amount"] = context["amount"] + " " + _(recurrence)
-
 	else:
 		frappe.log_error(
 			"Missing keys in form_dict",
-			"Expected keys: {}," "Received keys: {}".format(expected_keys, list(frappe.form_dict)),
+			f"Expected keys: {expected_keys},Received keys: {list(frappe.form_dict)}",
 		)
 		frappe.redirect_to_message(
 			_("Some information is missing"),
@@ -71,14 +68,18 @@ def get_api_key(doc, gateway_controller):
 
 
 def get_header_image(doc, gateway_controller):
-	header_image = frappe.db.get_value("Stripe Settings", gateway_controller, "header_img")
-
-	return header_image
+	return frappe.db.get_value("Stripe Settings", gateway_controller, "header_img")
 
 
-@frappe.whitelist(allow_guest=True)
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# Guest checkout: buyers pay without a site account.
+@frappe.whitelist(allow_guest=True)  # nosemgrep
 def make_payment(
-	stripe_token_id, data, reference_doctype=None, reference_docname=None, payment_gateway=None
+	stripe_token_id: str,
+	data: str,
+	reference_doctype: str | None = None,
+	reference_docname: str | None = None,
+	payment_gateway: str | None = None,
 ):
 	data = json.loads(data)
 
@@ -92,7 +93,8 @@ def make_payment(
 	else:
 		data = frappe.get_doc("Stripe Settings", gateway_controller).create_request(data)
 
-	frappe.db.commit()
+	# Also reachable over GET, which Frappe does not commit, and the payment must be recorded.
+	frappe.db.commit()  # nosemgrep
 	return data
 
 
